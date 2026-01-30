@@ -1,5 +1,6 @@
 package otus.homework.flowcats
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -20,14 +21,17 @@ class CatsViewModel(
     val catsStateFlow: StateFlow<Result<Fact>?> = _catsStateFlow.asStateFlow()
 
     init {
+        Log.d(TAG, "Starting to listen for cat facts")
         viewModelScope.launch {
             catsRepository.listenForCatFacts()
                 .flowOn(Dispatchers.IO)
-                .catch {
-                    _catsStateFlow.emit(Result.Error())
+                .catch { e ->
+                    Log.e(TAG, "Error while listening for cat facts", e)
+                    _catsStateFlow.emit(Result.failure(e))
                 }
                 .collect { fact ->
-                    _catsStateFlow.emit(Result.Success(fact))
+                    Log.d(TAG, "Received new cat fact: $fact")
+                    _catsStateFlow.emit(Result.success(fact))
                 }
         }
     }
@@ -39,8 +43,13 @@ class CatsViewModelFactory(private val catsRepository: CatsRepository) :
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(CatsViewModel::class.java)) {
+            Log.d(TAG, "Creating instance of CatsViewModel")
             return CatsViewModel(catsRepository) as T
         }
-        throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+        val message = "Unknown ViewModel class: ${modelClass.name}"
+        Log.e(TAG, message)
+        throw IllegalArgumentException(message)
     }
 }
+
+private const val TAG = "CatsViewModel"
